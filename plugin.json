@@ -2,7 +2,7 @@
     "id": "niriMinimize",
     "name": "Niri Minimize",
     "description": "Shows windows parked on niri's \"minimized\" workspace as icons in DankBar. Click an icon to restore the window to the current workspace.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "author": "AlessandroTelesca",
     "type": "widget",
     "capabilities": ["dankbar-widget"],

@@ -10,6 +10,7 @@ every window parked there as an icon in DankBar.
 - **Middle click** an icon: closes the window.
 - **Hover**: shows the app and window title.
 - The pill hides itself when nothing is minimized.
+- Windows of [firefox-keepalive](https://github.com/AlessandroTelesca/firefox-keepalive) are not shown: the id in `$XDG_RUNTIME_DIR/firefox-keepalive/window-id` is filtered out (path configurable via the `keepaliveFile` plugin setting).
 
 ## Setup
 

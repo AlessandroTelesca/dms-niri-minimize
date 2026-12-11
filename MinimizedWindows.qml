@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
@@ -16,13 +17,38 @@ PluginComponent {
 
     property string workspaceName: pluginData.workspaceName || "minimized"
 
+    // firefox-keepalive parks its hidden window here too; its niri id is in this file.
+    property string keepalivePath: pluginData.keepaliveFile || (Quickshell.env("XDG_RUNTIME_DIR") + "/firefox-keepalive/window-id")
+    property int keepaliveId: -1
+
     readonly property var minimizedWorkspace: NiriService.allWorkspaces.find(ws => ws.name === root.workspaceName) || null
 
     readonly property var minimizedWindows: {
         const ws = root.minimizedWorkspace;
         if (!ws)
             return [];
-        return (NiriService.windows || []).filter(w => w.workspace_id === ws.id);
+        return (NiriService.windows || []).filter(w => w.workspace_id === ws.id && w.id !== root.keepaliveId);
+    }
+
+    FileView {
+        id: keepaliveView
+        path: root.keepalivePath
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        // The file may be replaced via mv or vanish: besides watching, re-read on every niri window event (see Connections).
+        onLoaded: {
+            const id = parseInt(text().trim(), 10);
+            root.keepaliveId = isNaN(id) ? -1 : id;
+        }
+        onLoadFailed: root.keepaliveId = -1
+    }
+
+    Connections {
+        target: NiriService
+        function onWindowsChanged() {
+            keepaliveView.reload();
+        }
     }
 
     readonly property bool hasWindows: minimizedWindows.length > 0
