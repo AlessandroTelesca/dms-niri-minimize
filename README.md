@@ -9,6 +9,9 @@ every window parked there as an icon in DankBar.
 - **Left click** an icon: the window comes back to the workspace you are on and gets focus.
 - **Middle click** an icon: closes the window.
 - **Hover**: shows the app and window title.
+- **Alt-tab** (or the overview) to a minimized window: instead of dragging you
+  to the `minimized` workspace, the window comes back to the workspace you were on.
+  Turn this off with the `restoreOnFocus` plugin setting (`false`).
 - The pill hides itself when nothing is minimized.
 - Windows of [firefox-keepalive](https://github.com/AlessandroTelesca/firefox-keepalive) are not shown: the id in `$XDG_RUNTIME_DIR/firefox-keepalive/window-id` is filtered out (path configurable via the `keepaliveFile` plugin setting).
 
@@ -56,6 +59,10 @@ Then add **Niri Minimize** to the bar in DMS Settings → Dank Bar → widgets.
 - Named workspaces in niri always exist and sit at the top of their monitor's
   workspace list, so `minimized` is visible in the overview and in DMS's
   workspace indicator.
+- The alt-tab restore triggers whenever focus jumps from another workspace onto a
+  window on `minimized`, so switching to `minimized` with a workspace keybinding
+  also pulls its focused window out. Clicking windows while you are already on
+  `minimized` leaves them there.
 - Restoring uses niri's IPC with the workspace's unique id, so it works with
   multiple monitors (where workspace indexes repeat per monitor).
 

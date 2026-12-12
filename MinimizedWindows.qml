@@ -10,6 +10,8 @@ import qs.Modules.Plugins
 // Bar widget listing the windows parked on niri's "minimized" workspace.
 // Left click restores a window onto the currently focused workspace,
 // middle click closes it. The pill hides itself when nothing is minimized.
+// Focusing a minimized window some other way (niri's alt-tab, the overview)
+// also restores it onto the workspace that had focus before.
 PluginComponent {
     id: root
 
@@ -20,6 +22,9 @@ PluginComponent {
     // firefox-keepalive parks its hidden window here too; its niri id is in this file.
     property string keepalivePath: pluginData.keepaliveFile || (Quickshell.env("XDG_RUNTIME_DIR") + "/firefox-keepalive/window-id")
     property int keepaliveId: -1
+
+    // Restore a minimized window when focus jumps to it from another workspace.
+    property bool restoreOnFocus: pluginData.restoreOnFocus !== undefined ? !!pluginData.restoreOnFocus : true
 
     readonly property var minimizedWorkspace: NiriService.allWorkspaces.find(ws => ws.name === root.workspaceName) || null
 
@@ -48,7 +53,51 @@ PluginComponent {
         target: NiriService
         function onWindowsChanged() {
             keepaliveView.reload();
+            Qt.callLater(root.checkFocus);
         }
+        function onFocusedWorkspaceIdChanged() {
+            Qt.callLater(root.checkFocus);
+        }
+    }
+
+    // Focus tracking, updated by checkFocus().
+    property var lastOtherWorkspaceId: null   // last focused workspace that is not the minimized one
+    property var lastShownOnMinimizedOutput: null   // what the minimized workspace's monitor showed before it
+    property bool focusWasOnMinimized: false
+    property int restoringId: -1
+
+    // Alt-tab (and the overview) just focus the window, which drags you onto the
+    // minimized workspace. Catch focus landing there from elsewhere and pull the window back.
+    function checkFocus() {
+        const minWs = root.minimizedWorkspace;
+        if (!minWs)
+            return;
+        const focusedWs = NiriService.allWorkspaces.find(ws => ws.is_focused) || null;
+        const win = (NiriService.windows || []).find(w => w.is_focused) || null;
+        const onMin = !!focusedWs && focusedWs.id === minWs.id && !!win && win.workspace_id === minWs.id;
+
+        if (root.restoringId !== -1 && !(win && win.id === root.restoringId && onMin))
+            root.restoringId = -1;
+
+        if (onMin && !root.focusWasOnMinimized && root.restoreOnFocus && win.id !== root.keepaliveId && win.id !== root.restoringId) {
+            const target = NiriService.allWorkspaces.find(ws => ws.id === root.lastOtherWorkspaceId);
+            if (target) {
+                root.restoringId = win.id;
+                // Put the minimized workspace's monitor back to what it showed before alt-tab switched it.
+                const shown = NiriService.allWorkspaces.find(ws => ws.id === root.lastShownOnMinimizedOutput);
+                if (shown && shown.output === minWs.output && target.output !== minWs.output)
+                    NiriService.send({ "Action": { "FocusWorkspace": { "reference": { "Id": shown.id } } } });
+                moveToWorkspace(win.id, target.id);
+                return;
+            }
+        }
+
+        root.focusWasOnMinimized = onMin;
+        if (focusedWs && focusedWs.id !== minWs.id)
+            root.lastOtherWorkspaceId = focusedWs.id;
+        const shownNow = NiriService.allWorkspaces.find(ws => ws.output === minWs.output && ws.is_active);
+        if (shownNow && shownNow.id !== minWs.id)
+            root.lastShownOnMinimizedOutput = shownNow.id;
     }
 
     readonly property bool hasWindows: minimizedWindows.length > 0
@@ -59,17 +108,22 @@ PluginComponent {
     function restoreWindow(windowId) {
         const target = NiriService.allWorkspaces.find(ws => ws.is_focused);
         // Looking at the minimized workspace itself: just focus the window there.
-        if (target && target.name !== root.workspaceName) {
-            NiriService.send({
-                "Action": {
-                    "MoveWindowToWorkspace": {
-                        "window_id": windowId,
-                        "reference": { "Id": target.id },
-                        "focus": true
-                    }
+        if (target && target.name !== root.workspaceName)
+            moveToWorkspace(windowId, target.id);
+        else
+            NiriService.focusWindow(windowId);
+    }
+
+    function moveToWorkspace(windowId, workspaceId) {
+        NiriService.send({
+            "Action": {
+                "MoveWindowToWorkspace": {
+                    "window_id": windowId,
+                    "reference": { "Id": workspaceId },
+                    "focus": true
                 }
-            });
-        }
+            }
+        });
         NiriService.focusWindow(windowId);
     }
 
